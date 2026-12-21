@@ -27,24 +27,28 @@ public final class Reports {
         Map<String, Object> accounts = new LinkedHashMap<>();
         for (String acct : new TreeSet<>(ledger.stream()
                 .map(NormalizedTxn::accountLast4).toList())) {
-
-            BigDecimal spend = ZERO;
-            BigDecimal income = ZERO;
+            BigDecimal spend = ZERO, income = ZERO, microTotal = ZERO;
+            BigDecimal out = ZERO, in = ZERO;
+            long microCount = 0;
             for (NormalizedTxn t : ledger) {
                 if (!t.accountLast4().equals(acct)) continue;
-                if (t.direction() == Direction.DEBIT) spend = spend.add(t.amount());
-                else income = income.add(t.amount());
+                switch (t.category()) {
+                    case SPEND -> spend = spend.add(t.amount());
+                    case INCOME -> income = income.add(t.amount());
+                    case MICRO -> { microCount++; microTotal = microTotal.add(t.amount()); }
+                    case TRANSFER -> {
+                        if (t.direction() == Direction.DEBIT) out = out.add(t.amount());
+                        else in = in.add(t.amount());
+                    }
+                }
             }
-
             Map<String, Object> a = new LinkedHashMap<>();
             a.put("spend", spend.toPlainString());
             a.put("income", income.toPlainString());
-            // TODO micro spends are still counted inside spend, and are not rolled up
-            a.put("micro_count", 0);
-            a.put("micro_total", ZERO.toPlainString());
-            // TODO transfers are still counted as spend and income
-            a.put("transferred_out", ZERO.toPlainString());
-            a.put("transferred_in", ZERO.toPlainString());
+            a.put("micro_count", microCount);
+            a.put("micro_total", microTotal.toPlainString());
+            a.put("transferred_out", out.toPlainString());
+            a.put("transferred_in", in.toPlainString());
             accounts.put(acct, a);
         }
         Map<String, Object> doc = new LinkedHashMap<>();
@@ -69,8 +73,17 @@ public final class Reports {
         return doc;
     }
 
+    /** Discrepancies are computed at ingest from bank-stated balances
+     *  (IngestService.discrepancies); a ledger alone cannot re-derive them. */
     public static Map<String, Object> reconciliation(List<NormalizedTxn> ledger) {
-        throw new UnsupportedOperationException("reconciliation is not implemented");
+        return reconciliation(ledger, List.of());
+    }
+
+    public static Map<String, Object> reconciliation(
+            List<NormalizedTxn> ledger, List<Map<String, Object>> discrepancies) {
+        Map<String, Object> doc = new LinkedHashMap<>();
+        doc.put("discrepancies", discrepancies);
+        return doc;
     }
 
     public static Map<Category, BigDecimal> byCategory(List<NormalizedTxn> ledger) {

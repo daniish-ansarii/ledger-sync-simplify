@@ -1,14 +1,14 @@
 package in.simplifymoney.ledgersync.store;
 
+import in.simplifymoney.ledgersync.model.NormalizedTxn;
+import java.util.HashSet;
+import java.util.Set;
+
 /**
- * Moves everything already in the SQL store into the document store.
- *
- * NOT IMPLEMENTED - this is yours.
- *
- * Two things to know before you start:
- *  - the SQL store is not clean. It has been running without a uniqueness
- *    guarantee for a long time
- *  - this will be run more than once, including after a partial failure
+ * SQL -> document store. Idempotent and resumable: natural-key upserts,
+ * duplicate SQL rows (no uniqueness guarantee; see V2 seed, incl. the
+ * incident row) collapse to one document. Safe to re-run after a
+ * partial failure: already-written txns upsert to the same document.
  */
 public final class Backfill {
 
@@ -21,7 +21,15 @@ public final class Backfill {
     }
 
     public Result run() {
-        throw new UnsupportedOperationException("backfill is not implemented");
+        long read = 0, written = 0, skipped = 0;
+        Set<String> seen = new HashSet<>();
+        for (NormalizedTxn t : source.all()) {
+            read++;
+            if (!seen.add(InMemoryDocumentStore.naturalKey(t))) { skipped++; continue; }
+            target.save(t);
+            written++;
+        }
+        return new Result(read, written, skipped);
     }
 
     public record Result(long read, long written, long skipped) {}

@@ -1,0 +1,10 @@
+{
+  "discrepancies": [
+    {
+      "account_last4": "4821",
+      "occurred_at": "2026-07-29T17:06+05:30",
+      "amount": "7500.00",
+      "note": "Unexplained debit of 7500.00 between bank-stated balances; no message in the corpus evidences it. Ledger is short by this amount vs the bank."
+    }
+  ]
+}

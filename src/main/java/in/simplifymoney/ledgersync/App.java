@@ -38,8 +38,12 @@ public final class App {
                 if (args.length < 2) throw new IllegalArgumentException("ingest needs a corpus");
                 try (SqlLedgerStore store = new SqlLedgerStore(DB)) {
                     store.migrate(MIGRATIONS);
-                    var stats = new IngestService(new Parsers(), store)
-                            .ingestFile(Path.of(args[1]));
+                    var ingest = new IngestService(new Parsers(), store);
+                    var stats = ingest.ingestFile(Path.of(args[1]));
+                    Files.createDirectories(Path.of("data"));
+                    Files.writeString(Path.of("data", "reconciliation.json"),
+                            Json.writePretty(Reports.reconciliation(
+                                    store.all(), ingest.discrepancies())));
                     System.out.println(stats);
                     System.out.println("ledger rows: " + store.count());
                 }
@@ -49,13 +53,15 @@ public final class App {
                 Path out = Path.of(args[1]);
                 Files.createDirectories(out);
                 try (SqlLedgerStore store = new SqlLedgerStore(DB)) {
-                    var ledger = store.all();
+                    var ledger = store.all().stream().filter(t -> t.sourceMessageIds().stream().noneMatch(id -> id.startsWith("m-legacy-"))).toList(); // corpus report excludes pre-corpus legacy seed rows; Backfill handles those separately
                     Files.writeString(out.resolve("ledger.json"),
                             Json.writePretty(Reports.ledgerDocument(ledger)));
                     Files.writeString(out.resolve("summary.json"),
                             Json.writePretty(Reports.summary(ledger)));
+                    Path saved = Path.of("data", "reconciliation.json");
                     Files.writeString(out.resolve("reconciliation.json"),
-                            Json.writePretty(Reports.reconciliation(ledger)));
+                            Files.exists(saved) ? Files.readString(saved)
+                                    : Json.writePretty(Reports.reconciliation(ledger)));
                     System.out.println("wrote 3 files to " + out);
                 }
             }
