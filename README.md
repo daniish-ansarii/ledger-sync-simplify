@@ -58,7 +58,11 @@ One concrete AI mistake: an early prototype treated a +0000 email
 timestamp as IST and double-counted a Rs 412.67 Uber debit; I caught
 it by checking the balance chain and fixed offset handling.
 
+## Task 1 teardown
+Done — see teardown/TEARDOWN.md with iPhone screenshots in
+teardown/screenshots/. I installed the app, signed up, and reviewed
+onboarding, Home, Track, Invest, Kuber.AI and Quiz Zone.
+
 ## Not completed
-- Task 0 app referrals/feedback and Task 1 teardown screenshots:
-  [FILL IN / state honestly]
+- Task 0 referrals/feedback one-pager.
 - Real document-store engine run with examined/returned counts.
